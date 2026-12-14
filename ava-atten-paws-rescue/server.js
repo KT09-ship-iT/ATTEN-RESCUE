@@ -1,0 +1,25 @@
+const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const app = express();
+const PORT = process.env.PORT || 3000;
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'change-this-password';
+const DB = path.join(__dirname,'data','db.json');
+app.use(express.json({limit:'1mb'}));
+app.use(express.static(path.join(__dirname,'public')));
+const readDB=()=>JSON.parse(fs.readFileSync(DB,'utf8'));
+const writeDB=(d)=>fs.writeFileSync(DB,JSON.stringify(d,null,2));
+const sessions=new Set();
+function auth(req,res,next){const token=req.headers.authorization?.replace('Bearer ','');if(!token||!sessions.has(token))return res.status(401).json({error:'Please log in'});next();}
+app.get('/api/dogs',(req,res)=>res.json(readDB().dogs));
+app.get('/api/stories',(req,res)=>res.json(readDB().stories));
+app.post('/api/contact',(req,res)=>{const {name,email,message}=req.body||{};if(!name||!email||!message)return res.status(400).json({error:'Please complete all fields'});const d=readDB();d.messages=d.messages||[];d.messages.push({id:Date.now(),name,email,message,created:new Date().toISOString()});writeDB(d);res.json({ok:true});});
+app.post('/api/adoption',(req,res)=>{const {name,email,dog,details}=req.body||{};if(!name||!email||!details)return res.status(400).json({error:'Please complete required fields'});const d=readDB();d.applications.push({id:Date.now(),name,email,dog:dog||'Not specified',details,created:new Date().toISOString()});writeDB(d);res.json({ok:true});});
+app.post('/api/admin/login',(req,res)=>{if(req.body?.password!==ADMIN_PASSWORD)return res.status(401).json({error:'Incorrect password'});const token=crypto.randomBytes(24).toString('hex');sessions.add(token);res.json({token});});
+app.get('/api/admin/data',auth,(req,res)=>res.json(readDB()));
+app.post('/api/admin/dogs',auth,(req,res)=>{const d=readDB();const dog={id:Date.now(),name:req.body.name,status:req.body.status||'Needs a home',description:req.body.description||'',image:req.body.image||'',urgent:!!req.body.urgent};if(!dog.name)return res.status(400).json({error:'Name required'});d.dogs.unshift(dog);writeDB(d);res.json(dog);});
+app.delete('/api/admin/dogs/:id',auth,(req,res)=>{const d=readDB();d.dogs=d.dogs.filter(x=>x.id!==Number(req.params.id));writeDB(d);res.json({ok:true});});
+app.post('/api/admin/stories',auth,(req,res)=>{const d=readDB();const story={id:Date.now(),title:req.body.title,body:req.body.body,created:new Date().toISOString()};if(!story.title||!story.body)return res.status(400).json({error:'Title and story required'});d.stories.unshift(story);writeDB(d);res.json(story);});
+app.post('/api/admin/logout',auth,(req,res)=>{sessions.delete(req.headers.authorization?.replace('Bearer ',''));res.json({ok:true});});
+app.listen(PORT,()=>console.log(`Ava-Atten Paws Rescue running on http://localhost:${PORT}`));

@@ -1,0 +1,8 @@
+{
+  "name": "ava-atten-paws-rescue",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Full-stack website for Ava-Atten Paws Rescue",
+  "scripts": {"start": "node server.js"},
+  "dependencies": {"express": "^4.21.2"}
+}
